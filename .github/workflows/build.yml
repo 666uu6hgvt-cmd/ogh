@@ -1,0 +1,50 @@
+name: JAFAR AI Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Locate or extract Android project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p extracted
+          if [ -f "JafarAI_GitHub_Build.zip" ]; then
+            unzip -oq "JafarAI_GitHub_Build.zip" -d extracted
+          fi
+          PROJECT_DIR="$(find . -type f -name settings.gradle -not -path './.git/*' -printf '%h\n' | head -n 1)"
+          if [ -z "${PROJECT_DIR}" ]; then
+            echo "Could not find settings.gradle. Upload the updated JafarAI_GitHub_Build.zip or the extracted JafarAI_Android folder."
+            exit 1
+          fi
+          echo "PROJECT_DIR=${PROJECT_DIR}" >> "$GITHUB_ENV"
+          echo "Android project: ${PROJECT_DIR}"
+
+      - name: Build debug APK
+        run: gradle -p "$PROJECT_DIR" assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: JAFAR-AI-APK
+          path: '**/app/build/outputs/apk/debug/app-debug.apk'
+          if-no-files-found: error
